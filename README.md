@@ -5,8 +5,8 @@
 A single-page, zero-build web tool. No install, no backend, no API keys, no tracking.
 Open `index.html` and it works — your command never leaves the tab (except in the link you choose to share).
 
-**Live:** <https://raw.githack.com/meneedbot/gitsplain/main/index.html>
-(another public mirror: <https://htmlpreview.github.io/?https://github.com/meneedbot/gitsplain/blob/main/index.html> — both serve this repo straight from GitHub, so no build or hosting setting is needed. The FreeMilk preview link in this repo's description opens inside the FreeMilk app; use the links here to share it with anyone.)
+**Live:** <https://htmlpreview.github.io/?https://github.com/meneedbot/gitsplain/blob/main/index.html>
+(the public mirror <https://raw.githack.com/meneedbot/gitsplain/main/index.html> also serves this repo, but it keeps a cache for a while after a push — the htmlpreview link above is always the latest commit. The FreeMilk preview link in this repo's description opens inside the FreeMilk app; both links here work for anyone.)
 
 ```
 $ git push --force origin main
