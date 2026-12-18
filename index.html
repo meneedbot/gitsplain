@@ -18,8 +18,10 @@
         <button class="navbtn" id="open-broke" type="button">I broke it</button>
       </nav>
     </header>
+  </div>
 
-    <section class="ask" aria-label="Your command">
+  <div class="bar" id="bar">
+    <div class="sheet">
       <form id="ask-form" autocomplete="off">
         <label class="lab" for="cmd">git command</label>
         <div class="term">
@@ -30,6 +32,11 @@
                  aria-describedby="hint">
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <section class="ask" aria-label="Your command">
       <div class="examples" id="examples" aria-label="Examples"></div>
       <p class="hint" id="hint">Runs on your device — no network, no tracking. The command stays in the link you share.</p>
       <details class="aliasbox" id="aliasbox">
