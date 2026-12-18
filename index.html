@@ -13,6 +13,10 @@
     <header class="masthead">
       <p class="wordmark">gitsplain<span class="cursor" aria-hidden="true">_</span></p>
       <p class="tagline">Paste a git command. Get plain English for every flag, the dangerous bits in red, and always how to undo it.</p>
+      <nav class="nav">
+        <button class="navbtn" id="open-index" type="button">All commands</button>
+        <button class="navbtn" id="open-broke" type="button">I broke it</button>
+      </nav>
     </header>
 
     <section class="ask" aria-label="Your command">
@@ -28,15 +32,42 @@
       </form>
       <div class="examples" id="examples" aria-label="Examples"></div>
       <p class="hint" id="hint">Runs on your device — no network, no tracking. The command stays in the link you share.</p>
+      <details class="aliasbox" id="aliasbox">
+        <summary>Your aliases <span class="faint">— optional, from your gitconfig [alias]</span></summary>
+        <label class="lab" for="aliases">alias lines</label>
+        <textarea id="aliases" class="aliastext" rows="3" spellcheck="false"
+                  autocapitalize="off" autocorrect="off"
+                  placeholder="[alias]
+co = checkout
+st = status -sb"></textarea>
+        <p class="hint">Read on this device and kept in the shared link.</p>
+      </details>
     </section>
 
     <main id="out" class="out" aria-live="polite"></main>
+
+    <details class="broke" id="broke">
+      <summary>Help, I broke it — pick what happened</summary>
+      <div class="scenarios" id="broke-list"></div>
+      <div id="broke-out"></div>
+    </details>
 
     <footer class="foot">
       <p>Not affiliated with Git. Flags come from git's manual pages — if we've got one wrong or missed one, tell us.</p>
       <p class="faint">Manual links open on git-scm.com in a new tab.</p>
     </footer>
   </div>
+
+  <section id="index-panel" class="indexpanel" hidden aria-label="Every covered command">
+    <div class="sheet">
+      <header class="indexhead">
+        <h2 class="label">EVERY COMMAND WE COVER</h2>
+        <button class="act" id="close-index" type="button">close</button>
+      </header>
+      <p class="indexmeta" id="index-meta"></p>
+      <div id="index-list"></div>
+    </div>
+  </section>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -45,6 +76,8 @@
   <script src="dictionary/remote.js"></script>
   <script src="dictionary/files.js"></script>
   <script src="dictionary/inspect.js"></script>
+  <script src="dictionary/more.js"></script>
+  <script src="dictionary/examples.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

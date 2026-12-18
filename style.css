@@ -487,3 +487,210 @@ body {
   .wordmark .cursor { animation: none; }
   .toast, .chip, .act, .mini, .term { transition: none; }
 }
+
+
+
+/* ---------- the nav in the masthead ---------- */
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.navbtn {
+  padding: 6px 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.navbtn:active { background: var(--ink); color: var(--paper); }
+
+/* ---------- your aliases box ---------- */
+
+.aliasbox {
+  margin-top: 12px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+
+.aliasbox summary {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.aliasbox summary .faint { color: var(--faint); text-transform: none; letter-spacing: 0; }
+
+.aliasbox .lab { margin-top: 10px; }
+
+.aliastext {
+  display: block;
+  width: 100%;
+  min-height: 66px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.aliastext:focus { box-shadow: 4px 4px 0 var(--red); }
+
+/* ---------- flag example line ---------- */
+
+.eg {
+  display: block;
+  margin: 6px 0 2px;
+  padding: 4px 8px;
+  border: 1px dashed var(--ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eg:active { background: var(--ink); color: var(--paper); }
+
+/* ---------- the index page ---------- */
+
+.indexpanel {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--paper);
+  background-image: radial-gradient(1100px 520px at 50% -80px, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 70%);
+  padding-top: max(20px, env(safe-area-inset-top, 20px));
+  padding-bottom: 40px;
+}
+
+.indexhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.indexhead .label { flex: 1; margin: 0; }
+
+.indexmeta {
+  margin: 0 0 18px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.indexgroup { margin: 0 0 26px; }
+
+.groupname {
+  margin: 0 0 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.idxlist .item { border-left: 0; padding: 0; margin: 0 0 14px; }
+
+.idx-item {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--sheet);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.idx-item:active { border-color: var(--ink); box-shadow: 3px 3px 0 rgba(30, 28, 23, 0.12); }
+
+.idx-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.idx-count {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.idx-item .flagsay { display: block; }
+
+/* ---------- "help, I broke it" ---------- */
+
+.broke {
+  margin: 8px 0 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+}
+
+.broke summary {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.scenarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.broke-out { margin-top: 16px; }
+
+/* hover, only where there is hover */
+@media (hover: hover) {
+  .navbtn:hover { background: var(--ink); color: var(--paper); }
+  .eg:hover { background: var(--ink); color: var(--paper); }
+  .idx-item:hover { border-color: var(--ink); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .idx-item, .navbtn, .eg { transition: none; }
+}

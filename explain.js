@@ -143,7 +143,7 @@
   };
 
   function resolveSub(typed, dict) {
-    var names = Object.keys(dict);
+    var names = Object.keys(dict).filter(function (n) { return n.charAt(0) !== '_'; });
     if (names.indexOf(typed) !== -1) {
       return { sub: typed, how: 'exact', candidates: [], entry: dict[typed] };
     }
@@ -215,7 +215,7 @@
     }
   }
 
-  function parseSegment(seg, dict) {
+  function parseSegment(seg, dict, aliases) {
     var p = {
       kind: 'other', raw: seg, globals: [], subTyped: null, sub: null,
       how: null, candidates: [], entry: null, flags: [], unknownFlags: [],
@@ -271,6 +271,15 @@
     if (i >= tokens.length) { p.how = 'bare'; return p; }
 
     var typed = tokens[i++];
+    if (aliases && Object.prototype.hasOwnProperty.call(aliases, typed)) {
+      var expToks = tokenize(String(aliases[typed] || ''));
+      if (expToks.length) {
+        p.alias = { name: typed, expansion: String(aliases[typed]) };
+        tokens = tokens.slice(0, i - 1).concat(expToks).concat(tokens.slice(i));
+        i = i - 1;
+        typed = tokens[i++];
+      }
+    }
     p.subTyped = typed;
     var r = resolveSub(typed, dict);
     p.sub = r.sub;
@@ -280,7 +289,7 @@
     if (r.how === 'prefix') p.notes.push('`' + typed + '` is shorthand for `' + r.sub + '` (git accepts any unambiguous prefix).');
     if (r.how === 'unknown') {
       // "did you mean" — commands that contain the typed text
-      p.suggest = Object.keys(dict).filter(function (n) { return n.indexOf(typed) !== -1 && n !== typed; }).slice(0, 5);
+      p.suggest = Object.keys(dict).filter(function (n) { return n.charAt(0) !== '_' && n.indexOf(typed) !== -1 && n !== typed; }).slice(0, 5);
     }
 
     var remaining = tokens.slice(i);
@@ -1141,7 +1150,7 @@
     var flags = p.flags.map(function (f) {
       var label = f.entry.names.join(' / ');
       if (f.entry.takesValue) label += ' ' + (f.entry.valueName ? '<' + f.entry.valueName + '>' : '<value>');
-      return { label: label, say: f.entry.say, tone: f.entry.tone || 'note' };
+      return { label: label, say: f.entry.say, tone: f.entry.tone || 'note', names: f.entry.names.slice() };
     });
 
     var argDefs = entry.args || [];
@@ -1168,7 +1177,7 @@
       title: entry.say,
       readOnly: !!entry.readOnly,
       badge: badge,
-      notes: p.notes.slice(),
+      notes: (p.alias ? p.notes.concat('`' + p.alias.name + '` is your alias for `git ' + p.alias.expansion + '`.') : p.notes.slice()),
       globals: globals,
       flags: flags,
       positionals: positionals,
@@ -1206,13 +1215,13 @@
    *  entry point
    * ---------------------------------------------------------------- */
 
-  function analyze(input, dict) {
+  function analyze(input, dict, aliases) {
     dict = dict || root.DICT || {};
     var raw = String(input == null ? '' : input);
     var out = { raw: raw, results: [], skipped: [], shell: /`|\$\(/.test(raw) };
     var segs = splitSegments(raw);
     for (var i = 0; i < segs.length; i++) {
-      var p = parseSegment(segs[i], dict);
+      var p = parseSegment(segs[i], dict, aliases || {});
       if (p.kind === 'git') {
         if (p.entry) out.results.push(explain(p));
         else out.results.push(unresolved(p));
@@ -1270,6 +1279,32 @@
     return lines.join('\n');
   }
 
+  // Read lines pasted from a gitconfig [alias] section (or bare "co checkout" lines).
+  // Shell aliases (starting with "!") are left out — we can't explain shell.
+  function parseAliases(text) {
+    var out = {};
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    var inAlias = true;
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].trim();
+      if (!t || t.charAt(0) === '#' || t.charAt(0) === ';') continue;
+      if (t.charAt(0) === '[') { inAlias = /^\[alias\]/i.test(t); continue; }
+      if (!inAlias) continue;
+      var eq = t.indexOf('=');
+      var name, exp;
+      if (eq !== -1) { name = t.slice(0, eq).trim(); exp = t.slice(eq + 1).trim(); }
+      else {
+        var m = /^(\S+)\s+(.+)$/.exec(t);
+        if (!m) continue;
+        name = m[1]; exp = m[2];
+      }
+      if (!name || !exp) continue;
+      if (exp.charAt(0) === '!') continue;
+      out[name] = exp;
+    }
+    return out;
+  }
+  GS.parseAliases = parseAliases;
   GS.splitSegments = splitSegments;
   GS.tokenize = tokenize;
   GS.parseSegment = parseSegment;

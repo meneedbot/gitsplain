@@ -1,16 +1,25 @@
 /* gitsplain — app.js
  * Wires the page to GS.analyze. Everything runs in this tab: no network,
- * no tracking. The command lives in the URL hash so it can be shared.
+ * no tracking. The command (and your aliases) live in the URL hash so they
+ * can be shared.
  */
 (function () {
   'use strict';
 
   var GS = window.GS;
   var DICT = window.DICT || {};
+  var EG = window.EG || {};
   var input = document.getElementById('cmd');
   var output = document.getElementById('out');
   var examples = document.getElementById('examples');
   var toastEl = document.getElementById('toast');
+  var aliasInput = document.getElementById('aliases');
+  var indexPanel = document.getElementById('index-panel');
+  var indexList = document.getElementById('index-list');
+  var indexMeta = document.getElementById('index-meta');
+  var brokeList = document.getElementById('broke-list');
+  var brokeOut = document.getElementById('broke-out');
+  var broke = document.getElementById('broke');
 
   function showProblem(msg) {
     try {
@@ -31,6 +40,11 @@
 
   if (!GS) { showProblem('the explainer did not load — explain.js did not run.'); return; }
   if (!input || !output) return;
+
+  /* ---------- state: the aliases box ---------- */
+
+  var aliasText = '';
+  var aliases = {};
 
   var EXAMPLES = [
     'git reset --hard HEAD~1',
@@ -131,7 +145,7 @@
     return btn;
   }
 
-  /* ---------- sections ---------- */
+  /* ---------- sections & code blocks ---------- */
 
   function section(label) {
     var s = h('section', 'sect');
@@ -164,6 +178,17 @@
     if (tone === 'bad') return '!';
     if (tone === 'good') return '✓';
     return '·';
+  }
+
+  /* ---------- a flag's example command ---------- */
+
+  function exampleFor(sub, names) {
+    var m = EG[sub];
+    if (!m || !names) return null;
+    for (var i = 0; i < names.length; i++) {
+      if (m[names[i]]) return m[names[i]];
+    }
+    return null;
   }
 
   /* ---------- rendering a command card ---------- */
@@ -214,6 +239,14 @@
         var li = h('li', 'item flag tone-' + f.tone);
         li.appendChild(h('code', 'flagname', f.label));
         li.appendChild(h('p', 'flagsay', rich(f.say)));
+        var eg = exampleFor(r.sub, f.names);
+        if (eg) {
+          var eb = h('button', 'eg', 'e.g. ' + eg);
+          eb.type = 'button';
+          eb.title = 'Try this example';
+          eb.addEventListener('click', function () { fill(eg); });
+          li.appendChild(eb);
+        }
         ul.appendChild(li);
       });
 
@@ -236,10 +269,10 @@
       });
 
       if (r.paths.length) {
-        var li = h('li', 'item arg path');
-        li.appendChild(h('code', 'flagname', r.paths.join(' ')));
-        li.appendChild(h('p', 'flagsay', rich("Everything after `--` is a path, not a flag.")));
-        ul.appendChild(li);
+        var pli = h('li', 'item arg path');
+        pli.appendChild(h('code', 'flagname', r.paths.join(' ')));
+        pli.appendChild(h('p', 'flagsay', rich('Everything after `--` is a path, not a flag.')));
+        ul.appendChild(pli);
       }
 
       fl.appendChild(ul);
@@ -260,7 +293,7 @@
       card.appendChild(rk);
     }
 
-    // HOW TO UNDO IT — always present
+    // HOW TO UNDO IT — always
     var un = section('HOW TO UNDO IT');
     var ol = h('ol', 'steps');
     r.undo.forEach(function (u) {
@@ -289,7 +322,7 @@
     return card;
   }
 
-  /* ---------- rendering the unresolved / unknown cards ---------- */
+  /* ---------- unresolved / unknown cards ---------- */
 
   function renderUnresolved(r) {
     var card = h('article', 'card tone-note');
@@ -343,7 +376,7 @@
       card.appendChild(h('header', 'card-head', h('span', 'manref', 'GIT(1)')));
       card.appendChild(h('p', 'cmdline', r.raw));
       var s3 = section('JUST GIT');
-      s3.appendChild(h('p', 'say', rich('That\'s git on its own — add a command, like `git status`.')));
+      s3.appendChild(h('p', 'say', rich("That's git on its own — add a command, like `git status`.")));
       if (r.globals.length) {
         var ul = h('ul', 'items');
         r.globals.forEach(function (g) {
@@ -363,7 +396,7 @@
     card.appendChild(h('p', 'cmdline', r.raw));
     var s4 = section('HMMM');
     s4.appendChild(h('p', 'say', rich(
-      'We don\'t know `git ' + (r.subTyped || '') + '`. If it\'s a git alias, it lives in your git config — we can\'t see it. Otherwise, try `git ' + (r.subTyped || '') + ' --help`.'
+      "We don't know `git " + (r.subTyped || '') + '`. If it\'s a git alias, it lives in your git config — we can\'t see it unless you paste it in your aliases box. Otherwise, try `git ' + (r.subTyped || '') + ' --help`.'
     )));
     if (r.suggest && r.suggest.length) {
       var sch = h('div', 'chips');
@@ -403,7 +436,7 @@
     return lines;
   }
 
-  /* ---------- run ---------- */
+  /* ---------- sharing: the URL hash holds the command and the aliases ---------- */
 
   function setTitle(raw) {
     document.title = raw.trim()
@@ -411,10 +444,36 @@
       : 'gitsplain — git commands in plain English';
   }
 
-  function setHash(raw) {
-    var t = String(raw || '').trim();
+  function encodeHash(cmd, aliasesTxt) {
+    var c = String(cmd || '').trim();
+    var a = String(aliasesTxt || '').trim();
+    if (!c && !a) return '';
+    return 'cmd=' + encodeURI(c) + (a ? '&aliases=' + encodeURI(a) : '');
+  }
+
+  function decodeHash(hRaw) {
+    var hsh = String(hRaw || '');
+    if (!hsh) return { cmd: '', aliases: '' };
+    if (hsh.slice(0, 4) === 'cmd=') {
+      var marker = '&aliases=';
+      var idx = hsh.indexOf(marker);
+      if (idx === -1) {
+        try { return { cmd: decodeURIComponent(hsh.slice(4)), aliases: '' }; }
+        catch (e) { return { cmd: hsh.slice(4), aliases: '' }; }
+      }
+      var cpart = hsh.slice(4, idx);
+      var apart = hsh.slice(idx + marker.length);
+      try { return { cmd: decodeURIComponent(cpart), aliases: decodeURIComponent(apart) }; }
+      catch (e) { return { cmd: cpart, aliases: apart }; }
+    }
+    try { return { cmd: decodeURIComponent(hsh), aliases: '' }; }
+    catch (e) { return { cmd: hsh, aliases: '' }; }
+  }
+
+  function setHash(raw, aliasesTxt) {
     try {
-      var url = t ? '#' + encodeURI(t) : location.pathname + location.search;
+      var hash = encodeHash(raw, aliasesTxt);
+      var url = hash ? '#' + hash : location.pathname + location.search;
       history.replaceState(null, '', url);
     } catch (e) { /* file:// or sandboxed preview — the hash just isn't updated */ }
   }
@@ -423,19 +482,20 @@
     var row = h('div', 'actions');
     row.appendChild(copyButton('copy link', function () {
       var base = location.href.split('#')[0];
-      return raw.trim() ? base + '#' + encodeURI(raw.trim()) : base;
+      var hash = encodeHash(raw, aliasText);
+      return hash ? base + '#' + hash : base;
     }, 'Link copied'));
     row.appendChild(copyButton('copy explanation', function () {
-      return GS.toMarkdown(GS.analyze(raw, DICT));
+      return GS.toMarkdown(GS.analyze(raw, DICT, aliases));
     }, 'Explanation copied'));
     return row;
   }
 
-  var lastReport = null;
+  /* ---------- run ---------- */
 
   function run() {
     var raw = input.value;
-    setHash(raw);
+    setHash(raw, aliasText);
     setTitle(raw);
     output.replaceChildren();
 
@@ -444,8 +504,7 @@
       return;
     }
 
-    var report = GS.analyze(raw, DICT);
-    lastReport = report;
+    var report = GS.analyze(raw, DICT, aliases);
 
     if (!report.results.length) {
       output.appendChild(renderNothing(report));
@@ -483,6 +542,174 @@
     examples.appendChild(b);
   });
 
+  /* ---------- the index page: every covered command ---------- */
+
+  function indexItem(name) {
+    var e = DICT[name];
+    var li = h('li', 'item');
+    var b = h('button', 'idx-item');
+    b.type = 'button';
+    var line = h('span', 'idx-line');
+    line.appendChild(h('code', 'flagname', 'git ' + name));
+    var fc = (e.flags || []).length;
+    line.appendChild(h('span', 'idx-count', fc + (fc === 1 ? ' flag' : ' flags')));
+    b.appendChild(line);
+    b.appendChild(h('span', 'flagsay', rich(e.say)));
+    b.addEventListener('click', function () {
+      if (indexPanel) indexPanel.hidden = true;
+      fill('git ' + name);
+    });
+    li.appendChild(b);
+    return li;
+  }
+
+  function buildIndex() {
+    if (!indexList) return;
+    indexList.replaceChildren();
+    var names = Object.keys(DICT).filter(function (n) { return n.charAt(0) !== '_' && DICT[n] && DICT[n].say; });
+    var flagCount = 0;
+    names.forEach(function (n) { flagCount += (DICT[n].flags || []).length; });
+    if (indexMeta) {
+      indexMeta.textContent = names.length + ' commands · ' + flagCount + ' flags covered. Tap one to explain it.';
+    }
+    var groups = DICT._groups || {};
+    var seen = {};
+    Object.keys(groups).forEach(function (title) {
+      var list = groups[title].filter(function (n) { return DICT[n] && DICT[n].say; });
+      if (!list.length) return;
+      var sec = h('section', 'indexgroup');
+      sec.appendChild(h('h3', 'groupname', title + ' · ' + list.length));
+      var ul = h('ul', 'items idxlist');
+      list.forEach(function (n) { seen[n] = true; ul.appendChild(indexItem(n)); });
+      sec.appendChild(ul);
+      indexList.appendChild(sec);
+    });
+    var rest = names.filter(function (n) { return !seen[n]; }).sort();
+    if (rest.length) {
+      var sec2 = h('section', 'indexgroup');
+      sec2.appendChild(h('h3', 'groupname', 'Everything else · ' + rest.length));
+      var ul2 = h('ul', 'items idxlist');
+      rest.forEach(function (n) { ul2.appendChild(indexItem(n)); });
+      sec2.appendChild(ul2);
+      indexList.appendChild(sec2);
+    }
+  }
+
+  function openIndex() {
+    if (!indexPanel) return;
+    buildIndex();
+    indexPanel.hidden = false;
+    indexPanel.scrollTop = 0;
+  }
+  function closeIndex() {
+    if (indexPanel) indexPanel.hidden = true;
+  }
+
+  /* ---------- "help, I broke it": pick what happened, get the recipe ---------- */
+
+  var BROKE = [
+    {
+      label: 'I deleted a file or threw away edits',
+      tone: 'bad',
+      steps: [
+        { say: 'If the last commit still has the file, put it back from HEAD (this overwrites the working file):', code: 'git restore <path>' },
+        { say: 'Older git? The same thing:', code: 'git checkout HEAD -- <path>' },
+        { say: 'Never committed, but you had staged it? Git wrote it as a blob — look for dangling ones:', code: 'git fsck --lost-found' },
+        { say: "Never committed and never staged? Git never had a copy — only your editor's undo or the Trash may still have it." }
+      ]
+    },
+    {
+      label: 'I force-pushed over someone else',
+      tone: 'bad',
+      steps: [
+        { say: 'Someone who still has the old commits can push them back:', code: 'git push origin <sha>:refs/heads/<branch>' },
+        { say: 'Your remote-tracking reflog shows where origin/<branch> stood before your push:', code: 'git reflog show refs/remotes/origin/<branch>' },
+        { say: 'Everyone who already pulled the rewritten branch needs to move onto it (this throws away their local commits):', code: 'git fetch origin\ngit reset --hard origin/<branch>' }
+      ]
+    },
+    {
+      label: 'I amended or rebased a commit I already pushed',
+      tone: 'note',
+      steps: [
+        { say: 'The old tip is in your reflog — HEAD@{1} is where you were just before. If nobody else pulled, push the corrected history with a safety lease:', code: 'git push --force-with-lease' },
+        { say: 'Or put the previous tip back, then push again:', code: 'git reset --soft HEAD@{1}\ngit push --force-with-lease' },
+        { say: "Anyone who already pulled the amended commit has the old SHA — they need to reset onto the new one too, or they'll re-push the old history." }
+      ]
+    },
+    {
+      label: 'I lost a stash (drop or clear)',
+      tone: 'bad',
+      steps: [
+        { say: "Stashes are commits — git's own docs give a recipe to find dropped ones:", code: "git fsck --unreachable | grep commit | cut -d' ' -f3 | xargs git log --merges --no-walk --grep=WIP" },
+        { say: 'Then bring the one you want back, by its SHA:', code: 'git stash apply <sha>' },
+        { say: "If `git gc --prune=now` has already run after the drop, they may be gone for good." }
+      ]
+    },
+    {
+      label: 'I ran git reset --hard',
+      tone: 'bad',
+      steps: [
+        { say: 'Your branch was at HEAD@{1} just before the reset — check the reflog:', code: 'git reflog' },
+        { say: 'Then move the branch back (this restores committed history only):', code: 'git reset --hard HEAD@{1}' },
+        { say: "Uncommitted edits aren't in the reflog. If they were ever staged, the blobs may be dangling:", code: 'git fsck --lost-found' }
+      ]
+    },
+    {
+      label: 'I deleted a branch (branch -D)',
+      tone: 'note',
+      steps: [
+        { say: "The delete output prints the branch's SHA — recreate the branch from it:", code: 'git branch <name> <sha>' },
+        { say: "Didn't keep the SHA? Look for unreachable commits:", code: 'git fsck --lost-found' },
+        { say: 'Or if that branch was checked out recently, its tip is in the reflog:', code: 'git reflog' }
+      ]
+    },
+    {
+      label: 'I committed on the wrong branch',
+      tone: 'note',
+      steps: [
+        { say: 'Keep the commits on a new branch first so they are safe:', code: 'git branch keep-them' },
+        { say: 'Switch to where they belong and merge them in:', code: 'git switch <right-branch>\ngit merge keep-them' },
+        { say: 'Then take them off the wrong branch (if nothing was pushed yet):', code: 'git switch -\ngit reset --hard HEAD~<n>' }
+      ]
+    },
+    {
+      label: 'I wiped untracked files with git clean -fdx',
+      tone: 'bad',
+      steps: [
+        { say: 'Git never had untracked or ignored files, so there is no copy to restore — deleted means gone. Next time list first:', code: 'git clean -nd' },
+        { say: 'Your editor or OS Trash may still have them if you only moved or trashed them yourself.' }
+      ]
+    }
+  ];
+
+  function buildBroke() {
+    if (!brokeList) return;
+    brokeList.replaceChildren();
+    BROKE.forEach(function (sc) {
+      var b = h('button', 'chip scenario', sc.label);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        if (!brokeOut) return;
+        brokeOut.replaceChildren();
+        var card = h('article', 'card tone-' + (sc.tone || 'note'));
+        card.appendChild(h('header', 'card-head', h('span', 'manref', 'IF THAT HAPPENED')));
+        card.appendChild(h('p', 'cmdline', sc.label));
+        var sec = section('THE RECIPE');
+        var ol = h('ol', 'steps');
+        sc.steps.forEach(function (s) {
+          var li = h('li', 'step');
+          add(li, rich(s.say));
+          if (s.code) li.appendChild(codeBlock(s.code));
+          ol.appendChild(li);
+        });
+        sec.appendChild(ol);
+        card.appendChild(sec);
+        brokeOut.appendChild(card);
+      });
+      brokeList.appendChild(b);
+    });
+  }
+
   /* ---------- events ---------- */
 
   input.addEventListener('input', runSoon);
@@ -504,27 +731,61 @@
     }
   });
 
-  /* ---------- boot: the command in the hash or ?q= ---------- */
+  if (aliasInput) {
+    aliasInput.addEventListener('input', function () {
+      aliasText = aliasInput.value;
+      aliases = GS.parseAliases(aliasText);
+      setHash(input.value, aliasText);
+      runSoon();
+    });
+  }
 
-  var initial = '';
-  try {
-    if (location.hash && location.hash.length > 1) initial = decodeURIComponent(location.hash.slice(1));
-  } catch (e) {}
-  if (!initial) {
+  var openIndexBtn = document.getElementById('open-index');
+  if (openIndexBtn) openIndexBtn.addEventListener('click', openIndex);
+  var closeIndexBtn = document.getElementById('close-index');
+  if (closeIndexBtn) closeIndexBtn.addEventListener('click', closeIndex);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && indexPanel && !indexPanel.hidden) closeIndex();
+  });
+
+  var openBrokeBtn = document.getElementById('open-broke');
+  if (openBrokeBtn && broke) {
+    openBrokeBtn.addEventListener('click', function () {
+      broke.open = true;
+      if (broke.scrollIntoView) broke.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  /* ---------- boot: the command (and aliases) in the hash or ?q= ---------- */
+
+  var initial = decodeHash(location.hash ? location.hash.slice(1) : '');
+  if (!initial.cmd) {
     try {
       var q = new URLSearchParams(location.search).get('q');
-      if (q) initial = q;
+      if (q) initial.cmd = q;
     } catch (e) {}
   }
-  if (initial) input.value = initial;
+  input.value = initial.cmd;
+  if (initial.aliases && aliasInput) {
+    aliasInput.value = initial.aliases;
+    aliasText = initial.aliases;
+    aliases = GS.parseAliases(aliasText);
+  }
+  buildBroke();
   run();
 
   window.addEventListener('hashchange', function () {
-    try {
-      var v = decodeURIComponent(location.hash.slice(1));
-      if (v !== input.value) { input.value = v; run(); }
-    } catch (e) {}
+    var s = decodeHash(location.hash ? location.hash.slice(1) : '');
+    var changed = false;
+    if (s.cmd !== input.value) { input.value = s.cmd; changed = true; }
+    if (aliasInput && s.aliases !== aliasInput.value) {
+      aliasInput.value = s.aliases;
+      aliasText = s.aliases;
+      aliases = GS.parseAliases(aliasText);
+      changed = true;
+    }
+    if (changed) run();
   });
 
-  window.GSApp = { run: run, fill: fill };
+  window.GSApp = { run: run, fill: fill, buildIndex: buildIndex };
 })();
