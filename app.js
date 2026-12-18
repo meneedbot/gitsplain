@@ -286,7 +286,9 @@
       r.risks.forEach(function (k) {
         var li = h('li', 'item risk tone-' + k.tone);
         li.appendChild(h('span', 'mark', markerFor(k.tone)));
-        add(li, rich(k.text));
+        var rtext = h('span', 'risksay');
+        add(rtext, rich(k.text));
+        li.appendChild(rtext);
         rul.appendChild(li);
       });
       rk.appendChild(rul);

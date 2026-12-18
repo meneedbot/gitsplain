@@ -343,6 +343,12 @@ body {
   padding: 0;
 }
 
+.risksay {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .mark {
   flex: 0 0 auto;
   width: 1.1em;
