@@ -1,0 +1,530 @@
+/* gitsplain — app.js
+ * Wires the page to GS.analyze. Everything runs in this tab: no network,
+ * no tracking. The command lives in the URL hash so it can be shared.
+ */
+(function () {
+  'use strict';
+
+  var GS = window.GS;
+  var DICT = window.DICT || {};
+  var input = document.getElementById('cmd');
+  var output = document.getElementById('out');
+  var examples = document.getElementById('examples');
+  var toastEl = document.getElementById('toast');
+
+  function showProblem(msg) {
+    try {
+      var box = document.getElementById('out');
+      if (!box) return;
+      var p = document.createElement('p');
+      p.className = 'note';
+      p.textContent = 'Something went wrong: ' + msg;
+      box.insertBefore(p, box.firstChild);
+    } catch (e) {}
+  }
+
+  window.addEventListener('error', function (e) {
+    if (e && e.message) {
+      showProblem(e.message + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : ''));
+    }
+  });
+
+  if (!GS) { showProblem('the explainer did not load — explain.js did not run.'); return; }
+  if (!input || !output) return;
+
+  var EXAMPLES = [
+    'git reset --hard HEAD~1',
+    'git push --force',
+    'git clean -fdx',
+    'git checkout .',
+    'git commit --amend',
+    'git rebase -i HEAD~3',
+    'git stash pop',
+    'git branch -D old-feature'
+  ];
+
+  /* ---------- tiny DOM helpers ---------- */
+
+  function add(el, children) {
+    (Array.isArray(children) ? children : [children]).forEach(function (ch) {
+      if (ch == null || ch === false) return;
+      if (Array.isArray(ch)) add(el, ch);
+      else if (ch.nodeType) el.appendChild(ch);
+      else el.appendChild(document.createTextNode(String(ch)));
+    });
+    return el;
+  }
+
+  function h(tag, cls) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+
+  // Text with `code` spans. Never innerHTML: everything is text nodes.
+  function rich(str) {
+    var out = [];
+    var parts = String(str == null ? '' : str).split('`');
+    for (var i = 0; i < parts.length; i++) {
+      if (!parts[i]) continue;
+      out.push(i % 2 ? h('code', null, parts[i]) : document.createTextNode(parts[i]));
+    }
+    return out;
+  }
+
+  function makeDocs(sub, label) {
+    var a = h('a', 'doclink', label || ('git ' + sub + ' manual'));
+    a.href = 'https://git-scm.com/docs/git-' + encodeURIComponent(sub);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    return a;
+  }
+
+  /* ---------- toast ---------- */
+
+  var toastTimer = null;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 1800);
+  }
+
+  /* ---------- clipboard ---------- */
+
+  function fallbackCopy(str) {
+    var ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+
+  function copy(str, done) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(str).then(
+        function () { done(true); },
+        function () { done(fallbackCopy(str)); }
+      );
+    } else {
+      done(fallbackCopy(str));
+    }
+  }
+
+  function copyButton(label, getText, okMsg) {
+    var btn = h('button', 'act', label);
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      copy(getText(), function (ok) {
+        toast(ok ? okMsg : 'Could not copy — long-press to select instead');
+      });
+    });
+    return btn;
+  }
+
+  /* ---------- sections ---------- */
+
+  function section(label) {
+    var s = h('section', 'sect');
+    s.appendChild(h('h2', 'label', label));
+    return s;
+  }
+
+  function codeBlock(code) {
+    var wrap = h('div', 'codewrap');
+    var pre = h('pre', 'code');
+    var codeEl = h('code', null, code);
+    pre.appendChild(codeEl);
+    wrap.appendChild(pre);
+    var btn = h('button', 'mini', 'copy');
+    btn.type = 'button';
+    btn.addEventListener('click', function () {
+      copy(code, function (ok) {
+        toast(ok ? 'Copied' : 'Could not copy');
+        if (ok) {
+          btn.textContent = 'copied';
+          setTimeout(function () { btn.textContent = 'copy'; }, 1200);
+        }
+      });
+    });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
+  function markerFor(tone) {
+    if (tone === 'bad') return '!';
+    if (tone === 'good') return '✓';
+    return '·';
+  }
+
+  /* ---------- rendering a command card ---------- */
+
+  function renderCommand(r) {
+    var tone = r.badge ? r.badge.tone : 'note';
+    var card = h('article', 'card tone-' + tone);
+
+    var head = h('header', 'card-head');
+    head.appendChild(h('span', 'manref', r.header));
+    if (r.badge) head.appendChild(h('span', 'stamp', r.badge.label));
+    card.appendChild(head);
+
+    card.appendChild(h('p', 'cmdline', r.headline));
+
+    // NAME
+    var name = section('NAME');
+    var say = h('p', 'say');
+    say.appendChild(h('b', 'cmdname', 'git ' + r.sub));
+    say.appendChild(document.createTextNode(' — '));
+    add(say, rich(r.title));
+    name.appendChild(say);
+    r.notes.forEach(function (note) {
+      name.appendChild(h('p', 'remark', rich(note)));
+    });
+    card.appendChild(name);
+
+    // options before the command (git -C …)
+    if (r.globals.length) {
+      var gl = section('BEFORE THE COMMAND');
+      var gul = h('ul', 'items');
+      r.globals.forEach(function (g) {
+        var li = h('li', 'item');
+        li.appendChild(h('code', 'flagname', g.label));
+        li.appendChild(h('p', 'flagsay', rich(g.say)));
+        gul.appendChild(li);
+      });
+      gl.appendChild(gul);
+      card.appendChild(gl);
+    }
+
+    // EVERY FLAG (+ positionals, unknowns, paths)
+    if (r.flags.length || r.positionals.length || r.unknowns.length || r.paths.length) {
+      var fl = section('EVERY FLAG');
+      var ul = h('ul', 'items');
+
+      r.flags.forEach(function (f) {
+        var li = h('li', 'item flag tone-' + f.tone);
+        li.appendChild(h('code', 'flagname', f.label));
+        li.appendChild(h('p', 'flagsay', rich(f.say)));
+        ul.appendChild(li);
+      });
+
+      r.positionals.forEach(function (p) {
+        var li = h('li', 'item arg');
+        li.appendChild(h('code', 'flagname', p.value));
+        li.appendChild(h('p', 'flagsay', rich(p.say)));
+        ul.appendChild(li);
+      });
+
+      r.unknowns.forEach(function (u) {
+        var li = h('li', 'item flag unknown tone-note');
+        li.appendChild(h('code', 'flagname', u.value));
+        var s = h('p', 'flagsay');
+        add(s, rich(u.say));
+        s.appendChild(document.createTextNode(' '));
+        s.appendChild(makeDocs(r.sub, 'Read the manual'));
+        li.appendChild(s);
+        ul.appendChild(li);
+      });
+
+      if (r.paths.length) {
+        var li = h('li', 'item arg path');
+        li.appendChild(h('code', 'flagname', r.paths.join(' ')));
+        li.appendChild(h('p', 'flagsay', rich("Everything after `--` is a path, not a flag.")));
+        ul.appendChild(li);
+      }
+
+      fl.appendChild(ul);
+      card.appendChild(fl);
+    }
+
+    // WHAT COULD GO WRONG
+    if (r.risks.length) {
+      var rk = section('WHAT COULD GO WRONG');
+      var rul = h('ul', 'items');
+      r.risks.forEach(function (k) {
+        var li = h('li', 'item risk tone-' + k.tone);
+        li.appendChild(h('span', 'mark', markerFor(k.tone)));
+        add(li, rich(k.text));
+        rul.appendChild(li);
+      });
+      rk.appendChild(rul);
+      card.appendChild(rk);
+    }
+
+    // HOW TO UNDO IT — always present
+    var un = section('HOW TO UNDO IT');
+    var ol = h('ol', 'steps');
+    r.undo.forEach(function (u) {
+      var li = h('li', 'step');
+      add(li, rich(u.say));
+      if (u.code) li.appendChild(codeBlock(u.code));
+      ol.appendChild(li);
+    });
+    un.appendChild(ol);
+    card.appendChild(un);
+
+    // TRY THIS INSTEAD
+    if (r.instead.length) {
+      var ins = section('TRY THIS INSTEAD');
+      var iol = h('ol', 'steps');
+      r.instead.forEach(function (s) {
+        var li = h('li', 'step');
+        add(li, rich(s.say));
+        if (s.code) li.appendChild(codeBlock(s.code));
+        iol.appendChild(li);
+      });
+      ins.appendChild(iol);
+      card.appendChild(ins);
+    }
+
+    return card;
+  }
+
+  /* ---------- rendering the unresolved / unknown cards ---------- */
+
+  function renderUnresolved(r) {
+    var card = h('article', 'card tone-note');
+
+    if (r.how === 'ambiguous') {
+      card.appendChild(h('header', 'card-head', h('span', 'manref', 'AMBIGUOUS')));
+      card.appendChild(h('p', 'cmdline', r.raw));
+      var s1 = section('NOT ENOUGH OF THE NAME');
+      s1.appendChild(h('p', 'say', rich(
+        "git can't tell which command you mean either — `" + (r.subTyped || '') + "` is not enough of the name. It could be one of these:"
+      )));
+      var chips = h('div', 'chips');
+      var rest = [];
+      r.candidates.forEach(function (c) {
+        if (c.covered) {
+          var b = h('button', 'chip', c.name);
+          b.type = 'button';
+          b.addEventListener('click', function () { fill('git ' + c.name); });
+          chips.appendChild(b);
+        } else {
+          rest.push(c.name);
+        }
+      });
+      if (chips.childNodes.length) s1.appendChild(chips);
+      if (rest.length) s1.appendChild(h('p', 'remark', rich(
+        'Real git commands, not written up yet: ' + rest.map(function (n) { return '`' + n + '`'; }).join(', ') + '.'
+      )));
+      card.appendChild(s1);
+      return card;
+    }
+
+    if (r.how === 'other') {
+      var one = r.candidates && r.candidates.length ? r.candidates[0] : null;
+      var name = (one && one.name) || r.subTyped || '';
+      card.appendChild(h('header', 'card-head', h('span', 'manref', 'KNOWN COMMAND')));
+      card.appendChild(h('p', 'cmdline', r.raw));
+      var s2 = section('NOT WRITTEN UP YET');
+      var p2 = h('p', 'say');
+      p2.appendChild(h('code', null, 'git ' + name));
+      p2.appendChild(document.createTextNode(" is a real git command — we just haven't written up its flags yet. "));
+      p2.appendChild(makeDocs(name));
+      s2.appendChild(p2);
+      card.appendChild(s2);
+      var s2b = section('HOW TO UNDO IT');
+      s2b.appendChild(h('p', 'say', 'Check its manual page for the options that change things — and remember `git reflog` is usually your undo friend.'));
+      card.appendChild(s2b);
+      return card;
+    }
+
+    if (r.how === 'bare') {
+      card.appendChild(h('header', 'card-head', h('span', 'manref', 'GIT(1)')));
+      card.appendChild(h('p', 'cmdline', r.raw));
+      var s3 = section('JUST GIT');
+      s3.appendChild(h('p', 'say', rich('That\'s git on its own — add a command, like `git status`.')));
+      if (r.globals.length) {
+        var ul = h('ul', 'items');
+        r.globals.forEach(function (g) {
+          var li = h('li', 'item');
+          li.appendChild(h('code', 'flagname', g.label));
+          li.appendChild(h('p', 'flagsay', rich(g.say)));
+          ul.appendChild(li);
+        });
+        s3.appendChild(ul);
+      }
+      card.appendChild(s3);
+      return card;
+    }
+
+    // unknown
+    card.appendChild(h('header', 'card-head', h('span', 'manref', 'NOT IN THE DICTIONARY')));
+    card.appendChild(h('p', 'cmdline', r.raw));
+    var s4 = section('HMMM');
+    s4.appendChild(h('p', 'say', rich(
+      'We don\'t know `git ' + (r.subTyped || '') + '`. If it\'s a git alias, it lives in your git config — we can\'t see it. Otherwise, try `git ' + (r.subTyped || '') + ' --help`.'
+    )));
+    if (r.suggest && r.suggest.length) {
+      var sch = h('div', 'chips');
+      r.suggest.forEach(function (n) {
+        var b = h('button', 'chip', 'git ' + n);
+        b.type = 'button';
+        b.addEventListener('click', function () { fill('git ' + n); });
+        sch.appendChild(b);
+      });
+      s4.appendChild(h('p', 'remark', 'Did you mean:'));
+      s4.appendChild(sch);
+    }
+    card.appendChild(s4);
+    return card;
+  }
+
+  /* ---------- empty states ---------- */
+
+  function renderNothing(report) {
+    var card = h('article', 'card tone-note');
+    card.appendChild(h('header', 'card-head', h('span', 'manref', 'NOTHING TO PARSE')));
+    var p = h('p', 'say');
+    if (report.skipped.length) {
+      add(p, rich('We didn\'t find a git command in `' + report.skipped.join(' ') + '`. Try `git status`, or tap a classic above.'));
+    } else {
+      add(p, rich('Nothing to explain yet. Paste a git command above, or tap one of the classics.'));
+    }
+    card.appendChild(p);
+    return card;
+  }
+
+  function renderSkipped(report) {
+    var lines = [];
+    report.skipped.forEach(function (s) {
+      lines.push(h('p', 'note', rich('Skipped `' + s + '` — not a git command.')));
+    });
+    return lines;
+  }
+
+  /* ---------- run ---------- */
+
+  function setTitle(raw) {
+    document.title = raw.trim()
+      ? raw.trim() + ' — gitsplain'
+      : 'gitsplain — git commands in plain English';
+  }
+
+  function setHash(raw) {
+    var t = String(raw || '').trim();
+    try {
+      var url = t ? '#' + encodeURI(t) : location.pathname + location.search;
+      history.replaceState(null, '', url);
+    } catch (e) { /* file:// or sandboxed preview — the hash just isn't updated */ }
+  }
+
+  function actionRow(raw) {
+    var row = h('div', 'actions');
+    row.appendChild(copyButton('copy link', function () {
+      var base = location.href.split('#')[0];
+      return raw.trim() ? base + '#' + encodeURI(raw.trim()) : base;
+    }, 'Link copied'));
+    row.appendChild(copyButton('copy explanation', function () {
+      return GS.toMarkdown(GS.analyze(raw, DICT));
+    }, 'Explanation copied'));
+    return row;
+  }
+
+  var lastReport = null;
+
+  function run() {
+    var raw = input.value;
+    setHash(raw);
+    setTitle(raw);
+    output.replaceChildren();
+
+    if (!raw.trim()) {
+      output.appendChild(renderNothing({ skipped: [] }));
+      return;
+    }
+
+    var report = GS.analyze(raw, DICT);
+    lastReport = report;
+
+    if (!report.results.length) {
+      output.appendChild(renderNothing(report));
+    } else {
+      report.results.forEach(function (r) {
+        output.appendChild(r.type === 'command' ? renderCommand(r) : renderUnresolved(r));
+      });
+    }
+    renderSkipped(report).forEach(function (n) { output.appendChild(n); });
+    if (report.shell) {
+      output.appendChild(h('p', 'note', rich('We read the literal text — shell syntax like `$(...)` isn\'t evaluated.')));
+    }
+    output.appendChild(actionRow(raw));
+  }
+
+  var debounce = null;
+  function runSoon() {
+    clearTimeout(debounce);
+    debounce = setTimeout(run, 140);
+  }
+
+  function fill(cmd) {
+    input.value = cmd;
+    input.focus();
+    try { input.setSelectionRange(cmd.length, cmd.length); } catch (e) {}
+    run();
+  }
+
+  /* ---------- examples ---------- */
+
+  EXAMPLES.forEach(function (cmd) {
+    var b = h('button', 'chip', cmd);
+    b.type = 'button';
+    b.addEventListener('click', function () { fill(cmd); });
+    examples.appendChild(b);
+  });
+
+  /* ---------- events ---------- */
+
+  input.addEventListener('input', runSoon);
+
+  var form = document.getElementById('ask-form');
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      clearTimeout(debounce);
+      run();
+    });
+  }
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      input.value = '';
+      clearTimeout(debounce);
+      run();
+    }
+  });
+
+  /* ---------- boot: the command in the hash or ?q= ---------- */
+
+  var initial = '';
+  try {
+    if (location.hash && location.hash.length > 1) initial = decodeURIComponent(location.hash.slice(1));
+  } catch (e) {}
+  if (!initial) {
+    try {
+      var q = new URLSearchParams(location.search).get('q');
+      if (q) initial = q;
+    } catch (e) {}
+  }
+  if (initial) input.value = initial;
+  run();
+
+  window.addEventListener('hashchange', function () {
+    try {
+      var v = decodeURIComponent(location.hash.slice(1));
+      if (v !== input.value) { input.value = v; run(); }
+    } catch (e) {}
+  });
+
+  window.GSApp = { run: run, fill: fill };
+})();

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>gitsplain — git commands in plain English</title>
+  <meta name="description" content="Paste any git command. Get plain English for every flag, the dangerous bits in red, and always how to undo it.">
+  <meta name="theme-color" content="#f0ebdd">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="sheet">
+    <header class="masthead">
+      <p class="wordmark">gitsplain<span class="cursor" aria-hidden="true">_</span></p>
+      <p class="tagline">Paste a git command. Get plain English for every flag, the dangerous bits in red, and always how to undo it.</p>
+    </header>
+
+    <section class="ask" aria-label="Your command">
+      <form id="ask-form" autocomplete="off">
+        <label class="lab" for="cmd">git command</label>
+        <div class="term">
+          <span class="prompt" aria-hidden="true">$</span>
+          <input id="cmd" name="cmd" type="text" enterkeyhint="go"
+                 autocapitalize="off" autocorrect="off" spellcheck="false"
+                 placeholder="git reset --hard HEAD~1"
+                 aria-describedby="hint">
+        </div>
+      </form>
+      <div class="examples" id="examples" aria-label="Examples"></div>
+      <p class="hint" id="hint">Runs on your device — no network, no tracking. The command stays in the link you share.</p>
+    </section>
+
+    <main id="out" class="out" aria-live="polite"></main>
+
+    <footer class="foot">
+      <p>Not affiliated with Git. Flags come from git's manual pages — if we've got one wrong or missed one, tell us.</p>
+      <p class="faint">Manual links open on git-scm.com in a new tab.</p>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="explain.js"></script>
+  <script src="dictionary/rewrite.js"></script>
+  <script src="dictionary/remote.js"></script>
+  <script src="dictionary/files.js"></script>
+  <script src="dictionary/inspect.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
