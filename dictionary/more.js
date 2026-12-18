@@ -721,6 +721,86 @@
     say: "Shows what commit and author last changed each line of a file — an older spelling of `git blame`."
   };
 
+  /* ---------- the rest of the manual's command list ---------- */
+
+  D.mergetool = {
+    say: "Opens your merge tool on each conflicted file — run after a merge stops on conflicts.",
+    args: ["the files to resolve — default is every conflicted file"],
+    flags: [
+      { names: ["--tool"], takesValue: true, valueName: "tool", say: "Uses that merge tool, e.g. `vimdiff` or `meld`." },
+      { names: ["--tool-help"], tone: "good", say: "Lists the merge tools available on this machine." },
+      { names: ["--no-prompt"], say: "Don't ask before launching each tool." }
+    ]
+  };
+
+  D.rerere = {
+    say: "Reuses recorded conflict resolutions — so you don't resolve the same conflict twice.",
+    args: ["an action — `status`, `diff`, `remaining`, `forget`, `gc` — default is `status`"],
+    flags: [
+      { names: ["--status"], say: "Shows the files with conflicts waiting." },
+      { names: ["--diff"], say: "Shows the recorded resolutions that are still unresolved." },
+      { names: ["--remaining"], say: "Shows the conflict hunks not resolved yet." }
+    ]
+  };
+
+  D["range-diff"] = {
+    say: "Compares two versions of a patch series — e.g. a branch before and after review.",
+    args: ["the old range, then the new range — e.g. `git range-diff main..old main..new`"]
+  };
+
+  D["sparse-checkout"] = {
+    say: "Limits your working tree to a set of folders — in a huge repo, you only see the parts you work on.",
+    args: ["an action — `init`, `set`, `add`, `list`, `reapply`, `disable` — then the folders"],
+    flags: [
+      { names: ["--cone"], say: "Uses cone mode: you name folders, not file patterns (the default)." },
+      { names: ["--no-cone"], say: "Uses the old pattern mode." },
+      { names: ["--stdin"], say: "Reads the patterns from standard input." }
+    ]
+  };
+
+  D.replace = {
+    say: "Makes one object stand in for another without rewriting history — git says \"replaced\" when it swaps them in.",
+    args: ["the object to change, then its replacement"],
+    flags: [
+      { names: ["--graft"], say: "Grafts new parent commits onto a commit (rewrites its history)." },
+      { names: ["--list"], tone: "good", say: "Shows the replacements you've made." },
+      { names: ["-d", "--delete"], say: "Removes a replacement." },
+      { names: ["--edit"], say: "Edits a replacement (its parents, message or author)." },
+      { names: ["--format"], takesValue: true, valueName: "format", say: "Shows replacements in that format." }
+    ]
+  };
+
+  D.scalar = {
+    say: "Manages huge repositories — sets up the caches and settings that make them usable.",
+    args: ["an action — `clone`, `register`, `unregister`, `list`, `reconfigure`, `run` — then the repo"]
+  };
+
+  D.maintenance = {
+    say: "Runs scheduled upkeep (gc, commit-graph, prefetch…) — `git maintenance run --task=gc` for one job.",
+    args: ["an action — `start`, `run`, `register`, `stop`"],
+    flags: [
+      { names: ["--task"], takesValue: true, valueName: "task", say: "Runs that one job, e.g. `gc` or `commit-graph`." },
+      { names: ["--auto"], say: "Only runs the jobs that look due." },
+      { names: ["--quiet"], say: "Says less." }
+    ]
+  };
+
+  D.difftool = {
+    say: "Opens each changed file in your diff tool.",
+    args: ["the commits to compare — default is working tree vs index"],
+    flags: [
+      { names: ["--tool"], takesValue: true, valueName: "tool", say: "Uses that diff tool." },
+      { names: ["--tool-help"], tone: "good", say: "Lists the diff tools available on this machine." },
+      { names: ["-y", "--no-prompt"], say: "Don't ask before launching each tool." },
+      { names: ["--staged"], say: "Compares what's staged with HEAD." }
+    ]
+  };
+
+  D["url-parse"] = {
+    say: "Reads a git URL and prints its parts as a shell script (for scripts).",
+    args: ["the URL to split"]
+  };
+
   /* ---------- area groups for the index page ---------- */
 
   D._groups = {
