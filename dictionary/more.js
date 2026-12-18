@@ -824,7 +824,7 @@
       'pack-objects', 'pack-redundant', 'pack-refs', 'p4', 'prune', 'prune-packed',
       'range-diff', 'read-tree', 'receive-pack', 'refs', 'remote-ext', 'remote-fd',
       'remote-ftp', 'remote-ftps', 'remote-http', 'remote-https', 'replay', 'repo', 'repack',
-      'replace', 'rerere', 'rev-list', 'send-pack', 'sh-i18n', 'sh-setup', 'shell',
+      'replace', 'rerere', 'rev-list', 'scalar', 'send-pack', 'sh-i18n', 'sh-setup', 'shell',
       'show-branch', 'show-index', 'show-ref', 'sparse-checkout', 'stripspace', 'svn',
       'symbolic-ref', 'unpack-file', 'unpack-objects', 'update-index', 'update-ref',
       'update-server-info', 'upload-archive', 'upload-pack', 'url-parse', 'var',
